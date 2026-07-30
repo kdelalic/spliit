@@ -39,3 +39,9 @@ next-env.d.ts
 
 # db
 postgres-data
+
+# homelab runtime secrets and database artifacts
+/.env.homelab
+/.supabase-migration-url
+/backups/
+/migration/

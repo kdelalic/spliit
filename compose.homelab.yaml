@@ -1,0 +1,75 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL}
+        NEXT_PUBLIC_ENABLE_EXPENSE_DOCUMENTS: ${NEXT_PUBLIC_ENABLE_EXPENSE_DOCUMENTS:-false}
+        NEXT_PUBLIC_ENABLE_RECEIPT_EXTRACT: ${NEXT_PUBLIC_ENABLE_RECEIPT_EXTRACT:-false}
+        NEXT_PUBLIC_ENABLE_CATEGORY_EXTRACT: ${NEXT_PUBLIC_ENABLE_CATEGORY_EXTRACT:-false}
+        S3_UPLOAD_BUCKET: ${S3_UPLOAD_BUCKET:-}
+        S3_UPLOAD_REGION: ${S3_UPLOAD_REGION:-}
+        S3_UPLOAD_ENDPOINT: ${S3_UPLOAD_ENDPOINT:-}
+        SPLIIT_ALLOWED_ORIGINS: ${SPLIIT_ALLOWED_ORIGINS}
+    image: spliit-homelab:local
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.homelab
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health/readiness').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      backend:
+      caddy:
+        aliases:
+          - spliit-app
+    logging:
+      options:
+        max-size: 10m
+        max-file: 3
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    shm_size: 256mb
+    env_file:
+      - .env.homelab
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --username=spliit --dbname=spliit']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    stop_grace_period: 1m
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
+    logging:
+      options:
+        max-size: 10m
+        max-file: 3
+
+networks:
+  backend:
+    internal: true
+  caddy:
+    name: media_default
+    external: true
